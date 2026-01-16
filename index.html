@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Monthly Fire Extinguisher Check</title>
+  <style>
+    body{font-family:Arial, sans-serif;margin:20px;background:#f7f7f7}
+    h2{margin-bottom:10px}
+    .box{background:#fff;padding:15px;border-radius:10px;margin-bottom:15px}
+    input{padding:8px;border-radius:8px;border:1px solid #ccc;width:250px}
+    button{padding:8px 12px;border-radius:8px;border:0;background:#1976d2;color:#fff;cursor:pointer}
+    button:hover{opacity:.9}
+    table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden}
+    th,td{padding:10px;border-bottom:1px solid #eee;text-align:left;font-size:14px}
+    th{background:#fafafa}
+    .badge{padding:4px 8px;border-radius:999px;background:#eee;font-size:12px}
+    .muted{color:#666;font-size:13px}
+  </style>
+</head>
+<body>
+
+  <h2>รายงานตรวจถังดับเพลิง (รายเดือน)</h2>
+
+  <div class="box">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <input id="q" placeholder="ค้นหาชื่อผู้ตรวจ/อีเมล" />
+      <button onclick="loadData()">โหลดข้อมูล</button>
+      <span class="muted" id="status"></span>
+    </div>
+  </div>
+
+  <div class="box">
+    <div><b>สรุป</b></div>
+    <div style="margin-top:8px">
+      จำนวนรายการทั้งหมด: <span class="badge" id="count">0</span>
+    </div>
+  </div>
+
+  <div id="out"></div>
+
+<script>
+const API = "https://script.google.com/macros/s/AKfycbx6UsKhBQ-uwD1D6-2utdLja-eN9eqkPD9rIUMWpzzrOhfhWNMWDU25eicHmZYJsq6meA/exec";
+
+function escapeHtml(s){
+  return String(s ?? "").replace(/[&<>"']/g, m => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  }[m]));
+}
+
+async function loadData(){
+  const q = document.getElementById("q").value.trim();
+  const url = new URL(API);
+  url.searchParams.set("action", "list");
+  if(q) url.searchParams.set("name", q);
+
+  document.getElementById("status").innerText = "กำลังโหลด...";
+  const res = await fetch(url.toString());
+  const json = await res.json();
+
+  if(!json.ok){
+    document.getElementById("status").innerText = "โหลดไม่สำเร็จ";
+    document.getElementById("out").innerHTML = "<p>Error: "+escapeHtml(json.error)+"</p>";
+    return;
+  }
+
+  document.getElementById("status").innerText = "โหลดสำเร็จ";
+  document.getElementById("count").innerText = json.count;
+  renderTable(json.data);
+}
+
+function renderTable(rows){
+  if(!rows || rows.length === 0){
+    document.getElementById("out").innerHTML = "<p>ไม่พบข้อมูล</p>";
+    return;
+  }
+
+  const html = `
+    <table>
+      <thead>
+        <tr>
+          <th>เวลา</th>
+          <th>ผู้ตรวจ</th>
+          <th>ข้อมูลผู้ตรวจ</th>
+          <th>บริเวณติดตั้ง</th>
+          <th>จุด/หมายเลขถัง</th>
+          <th>ประเภท</th>
+          <th>ขนาด</th>
+          <th>รายการตรวจ</th>
+          <th>หลักฐาน</th>
+          <th>ข้อเสนอแนะ</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.map(r => `
+          <tr>
+            <td>${escapeHtml(r.timestamp)}</td>
+            <td>${escapeHtml(r.inspector_name)}</td>
+            <td>${escapeHtml(r.inspector_info)}</td>
+            <td>${escapeHtml(r.location_area)}</td>
+            <td>${escapeHtml(r.location_detail)}</td>
+            <td>${escapeHtml(r.extinguisher_type)}</td>
+            <td>${escapeHtml(r.extinguisher_size)}</td>
+            <td>${escapeHtml(r.checklist)}</td>
+            <td>
+              ${(r.evidence_files || []).length
+                ? (r.evidence_files || []).map(u => `<a href="${escapeHtml(u)}" target="_blank">เปิดไฟล์</a>`).join("<br>")
+                : "-"
+              }
+            </td>
+            <td>${escapeHtml(r.extra_suggestion)}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+
+  document.getElementById("out").innerHTML = html;
+}
+
+loadData();
+</script>
+
+</body>
+</html>
